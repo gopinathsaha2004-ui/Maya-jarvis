@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>MAYA OS • JARVIS HUD</title>
+<link href="https://googleapis.com" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at center, #0c1021 0%, #04050a 100%);
+    color: #e0f7ff;
+    font-family: 'Rajdhani', -apple-system, sans-serif;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 18px 22px;
+    overflow: hidden;
+    position: relative;
+  }
+  body::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 240, 255, 0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hud-corner { position: absolute; width: 22px; height: 22px; border-color: rgba(0, 240, 255, 0.45); border-style: solid; pointer-events: none; }
+  .tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; }
+  .tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; }
+  .bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; }
+  .br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; }
+
+  .top-hud {
+    width: 100%; max-width: 540px; display: flex; justify-content: space-between; align-items: center;
+    z-index: 2; border-bottom: 1px solid rgba(0, 240, 255, 0.18); padding-bottom: 10px;
+  }
+  .sys-title { font-family: 'Orbitron', sans-serif; font-size: 13px; letter-spacing: 2.5px; color: #00f0ff; text-shadow: 0 0 10px rgba(0, 240, 255, 0.6); }
+  .sys-sub { font-size: 11px; color: #ff2a85; letter-spacing: 1.5px; font-weight: 600; }
+  .hud-btn {
+    background: rgba(0, 240, 255, 0.08); border: 1px solid rgba(0, 240, 255, 0.35); color: #00f0ff;
+    font-family: 'Orbitron', sans-serif; font-size: 10px; padding: 6px 11px; border-radius: 4px; letter-spacing: 1px; cursor: pointer; margin-left: 6px;
+  }
+
+  .core-stage {
+    position: relative; width: 260px; height: 260px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 2; -webkit-tap-highlight-color: transparent;
+  }
+  .insta-aura {
+    position: absolute; width: 210px; height: 210px; border-radius: 50%;
+    background: conic-gradient(from 0deg, #ff007f, #ff8c00, #00f0ff, #8a2be2, #ff007f);
+    filter: blur(26px); opacity: 0.75; animation: spinCW 7s linear infinite; transition: all 0.3s ease;
+  }
+  .ring-outer { position: absolute; width: 236px; height: 236px; border-radius: 50%; border: 2px dashed rgba(0, 240, 255, 0.55); animation: spinCW 18s linear infinite; }
+  .ring-mid {
+    position: absolute; width: 198px; height: 198px; border-radius: 50%; border: 3px solid transparent;
+    border-top-color: #00f0ff; border-bottom-color: #ff2a85; box-shadow: 0 0 18px rgba(0, 240, 255, 0.4); animation: spinCCW 6s linear infinite;
+  }
+  .reactor-core {
+    position: relative; width: 154px; height: 154px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(16, 26, 48, 0.92) 45%, rgba(4, 6, 14, 0.98) 100%);
+    border: 1.5px solid rgba(0, 240, 255, 0.6); box-shadow: inset 0 0 25px rgba(0, 240, 255, 0.45), 0 0 25px rgba(255, 42, 133, 0.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  .core-status { font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #fff; text-shadow: 0 0 8px #00f0ff; }
+  .wave-bars { display: flex; align-items: center; gap: 4px; height: 22px; margin-top: 8px; }
+  .bar { width: 3px; height: 6px; background: linear-gradient(to top, #ff2a85, #00f0ff); border-radius: 2px; }
+
+  .listening .insta-aura { transform: scale(1.25); opacity: 1; filter: blur(30px); }
+  .listening .ring-mid { animation: spinCCW 1.5s linear infinite; border-top-color: #ff8c00; }
+  .listening .bar, .speaking .bar { animation: equalize 0.45s ease-in-out infinite alternate; }
+  .listening .bar:nth-child(2), .speaking .bar:nth-child(2) { animation-delay: 0.1s; }
+  .listening .bar:nth-child(3), .speaking .bar:nth-child(3) { animation-delay: 0.2s; }
+  .listening .bar:nth-child(4), .speaking .bar:nth-child(4) { animation-delay: 0.15s; }
+  .listening .bar:nth-child(5), .speaking .bar:nth-child(5) { animation-delay: 0.05s; }
+
+  @keyframes spinCW { 100% { transform: rotate(360deg); } }
+  @keyframes spinCCW { 100% { transform: rotate(-360deg); } }
+  @keyframes equalize { 0% { height: 5px; } 100% { height: 22px; } }
+
+  .hud-feed {
+    width: 100%; max-width: 540px; flex: 1; margin: 14px 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    padding: 8px; z-index: 2; border-left: 1px solid rgba(0, 240, 255, 0.2); border-right: 1px solid rgba(255, 42, 133, 0.2);
+  }
+  .msg { padding: 10px 14px; font-size: 15px; line-height: 1.4; max-width: 86%; border-radius: 6px; }
+  .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(255, 42, 133, 0.22), rgba(138, 43, 226, 0.25)); border: 1px solid rgba(255, 42, 133, 0.55); color: #fff; }
+  .msg.ai { align-self: flex-start; background: rgba(0, 240, 255, 0.08); border: 1px solid rgba(0, 240, 255, 0.35); color: #d8f8ff; }
+
+  .cmd-bar { width: 100%; max-width: 540px; display: flex; gap: 8px; z-index: 2; }
+  input {
+    flex: 1; background: rgba(10, 16, 32, 0.85); border: 1px solid rgba(0, 240, 255, 0.4); border-radius: 6px;
+    padding: 12px 14px; color: #fff; font-family: 'Rajdhani', sans-serif; font-size: 16px; outline: none;
+  }
+  .exec-btn {
+    background: linear-gradient(45deg, #00f0ff, #ff2a85); border: none; border-radius: 6px; padding: 0 18px;
+    color: #05070e; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 1px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <div class="hud-corner tl"></div><div class="hud-corner tr"></div><div class="hud-corner bl"></div><div class="hud-corner br"></div>
+  <div class="top-hud">
+    <div>
+      <div class="sys-title">MAYA // JARVIS OS</div>
+      <div class="sys-sub" id="engineStatus">CORE: STANDBY • 24/7 FREE</div>
+    </div>
+    <div>
+      <button class="hud-btn" onclick="clearHud()">WIPE</button>
+      <button class="hud-btn" onclick="setupKeys()">KEYS</button>
+    </div>
+  </div>
+
+  <div class="core-stage" id="coreStage" onclick="activateVoice()">
+    <div class="insta-aura"></div><div class="ring-outer"></div><div class="ring-mid"></div>
+    <div class="reactor-core">
+      <div class="core-status" id="coreLabel">INITIALIZE</div>
+      <div class="wave-bars"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+    </div>
+  </div>
+
+  <div class="hud-feed" id="hudFeed">
+    <div class="msg ai">Systems online. Tap KEYS in the top right once to link your free Gemini & Groq engines, then tap the glowing core to speak.</div>
+  </div>
+
+  <div class="cmd-bar">
+    <input type="text" id="cmdInput" placeholder="Enter voice or text directive..." onkeypress="if(event.key==='Enter') sendCmd()">
+    <button class="exec-btn" onclick="sendCmd()">EXEC</button>
+  </div>
+
+<script>
+  let GEMINI_KEY = localStorage.getItem('maya_gemini_key') || '';
+  let GROQ_KEY = localStorage.getItem('maya_groq_key') || '';
+
+  function setupKeys() {
+    const g = prompt("STEP 1: Paste FREE Google AI Studio (Gemini) Key:", GEMINI_KEY);
+    if (g !== null) { GEMINI_KEY = g.trim(); localStorage.setItem('maya_gemini_key', GEMINI_KEY); }
+    const q = prompt("STEP 2: Paste FREE Groq Key (All-Day Failover):", GROQ_KEY);
+    if (q !== null) { GROQ_KEY = q.trim(); localStorage.setItem('maya_groq_key', GROQ_KEY); }
+    document.getElementById('engineStatus').innerText = "CORE: ARMED • DUAL ENGINE";
+  }
+
+  function logHud(text, role) {
+    const feed = document.getElementById('hudFeed');
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+    div.innerText = text;
+    feed.appendChild(div);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function clearHud() { document.getElementById('hudFeed').innerHTML = '<div class="msg ai">HUD buffer cleared.</div>'; }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+  if (recognition) {
+    recognition.lang = 'en-US';
+    recognition.onstart = () => { document.getElementById('coreStage').classList.add('listening'); document.getElementById('coreLabel').innerText = 'LISTENING'; };
+    recognition.onend = () => { document.getElementById('coreStage').classList.remove('listening'); document.getElementById('coreLabel').innerText = 'INITIALIZE'; };
+    recognition.onresult = (e) => { runDirective(e.results[0][0].transcript); };
+  }
+
+  function activateVoice() {
+    if (!recognition) return alert("Open in Safari on iPhone/iPad for voice control.");
+    window.speechSynthesis.cancel();
+    recognition.start();
+  }
+
+  function sendCmd() {
+    const input = document.getElementById('cmdInput');
+    if (!input.value.trim()) return;
+    const text = input.value.trim();
+    input.value = '';
+    runDirective(text);
+  }
+
+  async function runDirective(query) {
+    if (!GEMINI_KEY && !GROQ_KEY) return setupKeys();
+    logHud(query, 'user');
+    document.getElementById('coreLabel').innerText = 'COMPUTING';
+
+    let reply = '';
+    const sysPrompt = "You are Maya, an advanced Jarvis-like AI assistant. Respond with sharp, intelligent, concise clarity suitable for a futuristic HUD voice interface. User directive: ";
+
+    try {
